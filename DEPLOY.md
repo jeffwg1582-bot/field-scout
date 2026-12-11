@@ -30,3 +30,10 @@ The lead already carries `scout` / `source`. To tag/attribute it in OT, add one 
 - New file: `netlify/functions/note.mjs` (voice/text notes + idea storage). No new env vars — reuses `OWNER_PASSCODE`.
 - Redeploy = re-upload `index.html` + `netlify/functions/note.mjs` to the GitHub repo (Add file → Upload files) → Netlify auto-redeploys.
 - Then set up the Siri Shortcut: see `FIELD-NOTE-SHORTCUT.md`.
+
+## v5.2 update (Dec 2026) — Apollo is the CRM
+- New file: `netlify/functions/crm.mjs`. Every processed lead is filed in Apollo (account + contact, list **Field Scout**).
+- Leads with no email move to **🛰️ In Apollo · email hunt** instead of sitting in "Awaiting email". The nightly Field Scout agent (Claude scheduled task) finds verified owner emails in Apollo and puts those contacts on the list **FS - Email Found**; the app pulls them back into **Ready to send** when Review opens (or tap 🔄 Check Apollo now).
+- Apollo lists: `Field Scout`, `FS - Needs Email`, `FS - Low Fit`, `FS - Email Found`, `FS - Sent`.
+- Env: reuses `APOLLO_API_KEY` — it must be a **master** API key (Apollo → Settings → Integrations → API). Test it from Setup → 🔌 Apollo CRM → Test connection.
+- OT still sends the approved opener for now; Apollo gets updated alongside (list `FS - Sent`).
