@@ -60,7 +60,14 @@ function listsFor(l) {
 
 async function pushOne(H, l) {
   if (!l || !l.company) return { id: l && l.id, ok: false, err: 'no company' };
+  let account_id = '';
+  try { return await pushInner(H, l, (id) => { account_id = id; }); }
+  catch (e) { return { id: l.id, ok: false, err: e.message, account_id }; }
+}
+
+async function pushInner(H, l, onAccount) {
   const account_id = l.crm_account_id || await findOrCreateAccount(H, l);
+  onAccount(account_id);
   const nm = clean(l.contact_name).split(/\s+/).filter(Boolean);
   const body = {
     organization_name: clean(l.company),
@@ -113,8 +120,12 @@ export default async (req) => {
       const leads = (Array.isArray(b.leads) ? b.leads : []).slice(0, 3);
       const results = [];
       for (const l of leads) {
-        try { results.push(await pushOne(H, l)); }
-        catch (e) { results.push({ id: l && l.id, ok: false, err: e.message }); }
+        const res = await pushOne(H, l);
+        results.push(res);
+        if (!res.ok && /\b429\b/.test(res.err || '')) {   // rate-limited: hand the rest back untouched
+          for (const rest of leads.slice(leads.indexOf(l) + 1)) results.push({ id: rest.id, ok: false, err: 'Apollo 429: rate limited' });
+          break;
+        }
       }
       return json({ ok: true, results });
     }

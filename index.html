@@ -402,15 +402,24 @@ async function genEmail(l){if(l.glat&&l.glng&&!l.neighborhood){const g=await geo
 
 /* ---- Apollo CRM (v5.2): every lead lands in Apollo; no-email leads go to the nightly email hunt ---- */
 function crmShape(l){return{id:l.id,company:l.company||'',website:l.website||'',phone:l.phone||'',area:l.area||l.neighborhood||'',trade:l.trade||'',email:l.email||'',contact_name:l.contact_name||'',contact_title:l.contact_title||'',peo_fit:l.peo_fit||'',stage:l.crm_stage||'',crm_account_id:l.crm_account_id||'',crm_contact_id:l.crm_contact_id||''};}
-async function crmPush(list){const todo=(list||[]).filter(l=>l&&l.company);let ok=0,fail=0,lastErr='';
-  for(let i=0;i<todo.length;i+=3){const batch=todo.slice(i,i+3);
-    try{const r=await fetch(API+'/crm',{method:'POST',headers:ownerHdr(),body:JSON.stringify({op:'push',leads:batch.map(crmShape)})});const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||('HTTP '+r.status));
-      (j.results||[]).forEach(x=>{const l=leads.find(y=>y.id===x.id);if(!l)return;if(x.ok){l.crm_ok=true;l.crm_err='';l.crm_account_id=x.account_id||l.crm_account_id;l.crm_contact_id=x.contact_id||l.crm_contact_id;ok++;}else{l.crm_ok=false;l.crm_err=x.err||'failed';fail++;lastErr=l.crm_err;}});}
-    catch(e){batch.forEach(b=>{const l=leads.find(y=>y.id===b.id);if(l){l.crm_ok=false;l.crm_err=e.message;}});fail+=batch.length;lastErr=e.message;}
-    saveLeads();}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function crmPush(list,progress){const todo=(list||[]).filter(l=>l&&l.company);let ok=0,fail=0,lastErr='';
+  const isLimit=t=>/\b429\b|rate.?limit|too many/i.test(String(t||''));
+  for(let i=0;i<todo.length;i+=3){let batch=todo.slice(i,i+3);
+    if(i)await sleep(2500); // Apollo rate-limits bursts — pace the batches
+    for(let tries=0;tries<4&&batch.length;tries++){let limited=[];
+      try{const r=await fetch(API+'/crm',{method:'POST',headers:ownerHdr(),body:JSON.stringify({op:'push',leads:batch.map(crmShape)})});const j=await r.json();
+        if(!r.ok||j.error){if(isLimit(j.error)||r.status===429){limited=batch;}else throw new Error(j.error||('HTTP '+r.status));}
+        (j.results||[]).forEach(x=>{const l=leads.find(y=>y.id===x.id);if(!l)return;if(x.ok){l.crm_ok=true;l.crm_err='';l.crm_account_id=x.account_id||l.crm_account_id;l.crm_contact_id=x.contact_id||l.crm_contact_id;ok++;}else if(isLimit(x.err)){if(x.account_id)l.crm_account_id=x.account_id;limited.push(l);}else{if(x.account_id)l.crm_account_id=x.account_id;l.crm_ok=false;l.crm_err=x.err||'failed';fail++;lastErr=l.crm_err;}});}
+      catch(e){batch.forEach(b=>{const l=leads.find(y=>y.id===b.id);if(l){l.crm_ok=false;l.crm_err=e.message;}});fail+=batch.length;lastErr=e.message;limited=[];}
+      saveLeads();
+      if(!limited.length)break;
+      if(tries===3){limited.forEach(l=>{l.crm_ok=false;l.crm_err='Apollo rate limit — tap Send again in a few minutes';});fail+=limited.length;lastErr='Apollo rate limit';break;}
+      if(progress)progress('⏳ Apollo asked to slow down — pausing 30s ('+ok+' of '+todo.length+' in)');await sleep(30000);batch=limited.map(l=>leads.find(y=>y.id===l.id)||l);}
+    if(progress)progress('📤 '+ok+' of '+todo.length+' in Apollo…');}
   return{ok,fail,lastErr};}
-async function toHunt(list){const r=await crmPush(list);list.forEach(l=>{if(l.crm_ok&&!l.email)l.status='hunting';});saveLeads();return r;}
-async function huntAll(){if(navigator.onLine===false){toast('⚠️ No signal — try again in a bit',4000);return;}const list=leads.filter(l=>l.status==='ready'&&!l.email);if(!list.length)return;toast('📤 Sending '+list.length+' to Apollo…',6000);const r=await toHunt(list);ownerReview();toast(r.fail?('⚠️ '+r.ok+' in Apollo, '+r.fail+' failed: '+r.lastErr):('✅ '+r.ok+' in Apollo — email hunt starts tonight'),6000);}
+async function toHunt(list,progress){const r=await crmPush(list,progress);list.forEach(l=>{if(l.crm_ok&&!l.email)l.status='hunting';});saveLeads();return r;}
+async function huntAll(){if(navigator.onLine===false){toast('⚠️ No signal — try again in a bit',4000);return;}const list=leads.filter(l=>l.status==='ready'&&!l.email);if(!list.length)return;toast('📤 Sending '+list.length+' to Apollo — keep the app open…',6000);const r=await toHunt(list,m=>toast(m,40000));ownerReview();toast(r.fail?('⚠️ '+r.ok+' in Apollo, '+r.fail+' failed: '+r.lastErr):('✅ '+r.ok+' in Apollo — email hunt starts tonight'),6000);}
 async function crmSync(quiet){if(navigator.onLine===false||!owner.pass)return;try{const r=await fetch(API+'/crm',{method:'POST',headers:ownerHdr(),body:JSON.stringify({op:'sync'})});const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||('HTTP '+r.status));LS.set('crmSyncAt',Date.now());let n=0;
   for(const c of (j.contacts||[])){const l=leads.find(x=>x.crm_contact_id===c.contact_id&&['hunting','ready'].includes(x.status)&&!x.email);if(!l)continue;
     l.email=c.email;l.email_type='personal';l.email_confidence='apollo';l.email_source='Apollo (nightly hunt)';const nm=[c.first_name,c.last_name].filter(Boolean).join(' ');if(nm&&c.first_name!=='Owner'){l.contact_name=nm;}if(c.title)l.contact_title=c.title;
@@ -505,7 +514,7 @@ function ownerSetup(){
     '<label>Instantly campaign ID (when warm)</label><input id="o_camp" value="'+esc(owner.instantly_campaign||'')+'" placeholder="paste your Instantly campaign id">'+
     '<div class="hint">Switch to Instantly only after warmup. OT still files the contact; Instantly does the sending. Also set INSTANTLY_API_KEY in Netlify env.</div></div>'+
     '<button class="btn" onclick="saveOwner()">💾 Save</button><button class="btn ghost" style="margin-top:10px" onclick="switchRole()">Switch role</button>'+
-    '<p class="hint" style="text-align:center;margin-top:16px">Field Scout Network v5.2 · a My PEO Pros tool</p>';
+    '<p class="hint" style="text-align:center;margin-top:16px">Field Scout Network v5.2.1 · a My PEO Pros tool</p>';
   $('#o_voice').value=owner.voice||'smalltown';
   if(owner.send_method)$('#o_method').value=owner.send_method;
 }
