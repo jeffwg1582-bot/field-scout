@@ -37,3 +37,12 @@ The lead already carries `scout` / `source`. To tag/attribute it in OT, add one 
 - Apollo lists: `Field Scout`, `FS - Needs Email`, `FS - Low Fit`, `FS - Email Found`, `FS - Sent`.
 - Env: reuses `APOLLO_API_KEY` — it must be a **master** API key (Apollo → Settings → Integrations → API). Test it from Setup → 🔌 Apollo CRM → Test connection.
 - OT still sends the approved opener for now; Apollo gets updated alongside (list `FS - Sent`).
+
+## v5.3 update (Dec 2026) — every capture goes to the right agent
+- Each photo or voice note is sorted into a lane:
+  - **Employer** (a business that could buy a PEO) → Jordan's lane (CRO, Sales). Same flow as before: Apollo, email hunt, opener, send.
+  - **Referral partner** (CPA, bookkeeper, bank, attorney, financial advisor) → Aaron's lane (CRO, Partnerships). Filed in Apollo on **FS - Partner (Aaron)**. The Thursday Referral Partner Hunter works these first.
+  - **Recruit** (insurance agency or agent, PEO, payroll or HR-outsourcing rep) → Brett's lane (CHRO). Filed in Apollo on **FS - Recruit (Brett)**. The Tuesday Talent Recruiter screens these, off-limits PEOs excluded.
+- Partner and recruit captures never get a PEO sales pitch, never go to OT and never join the employer email hunt.
+- Your note wins: say "partner", "CPA", "banker" or "attorney" for Aaron; "recruit" or "producer" for Brett; "prospect" for Jordan. Every card has Move buttons to fix a wrong lane.
+- Redeploy: only `index.html` and `netlify/functions/crm.mjs` changed. No new env vars.

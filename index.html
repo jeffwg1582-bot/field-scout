@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0c2f6f">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230b3d2e'/%3E%3Ctext x='90' y='120' font-size='90' text-anchor='middle'%3E%F0%9F%93%B8%3C/text%3E%3C/svg%3E">
 <title>Field Scout</title>
-<!-- v5.0 — field notes + ideas -->
+<!-- v5.3 — lanes: employer → Jordan, referral partner → Aaron, recruit → Brett -->
 
 <style>
   :root{--bg:#0a1730;--card:#0f2447;--line:#20396b;--green:#2f6fed;--navy:#0c2f6f;--red:#e0313a;--text:#eaf1fb;--muted:#93a7c9;--accent:#f5b301;--danger:#e0313a;--radius:16px}
@@ -266,9 +266,9 @@ async function fileNote(){
   catch(e){if(ta)ta.value=text;toast('⚠️ '+e.message,4000);}
 }
 const CLASSIFY=`You are the intake brain for an outside PEO sales rep's voice notes, dictated while driving. Classify the note. Return ONLY JSON:
-{"businesses":[{"company":"business name as heard","trade":"industry if inferable else ''","place":"spot mentioned (store, road, town) else ''","hook":"first-person past-tense line of what the rep saw, e.g. 'saw a fleet of your trucks at the QuikTrip on 281'"}],
+{"businesses":[{"company":"business name as heard","trade":"industry if inferable else ''","place":"spot mentioned (store, road, town) else ''","hook":"first-person past-tense line of what the rep saw, e.g. 'saw a fleet of your trucks at the QuikTrip on 281'","lane":"employer|partner|recruit"}],
 "idea":{"title":"short title","category":"app-idea|business-idea|todo|reminder|other","details":"the note, cleaned up"}}
-Rules: a specific business the rep SPOTTED (trucks, signs, storefront, job site) -> businesses entry; several named -> several entries. An idea, to-do, reminder, or general thought -> idea (else idea:null). One note can produce both. If it names no business and no clear idea, file the whole note as idea, category "other". NEVER invent a company name.`;
+Rules: a specific business the rep SPOTTED (trucks, signs, storefront, job site) -> businesses entry; several named -> several entries. An idea, to-do, reminder, or general thought -> idea (else idea:null). One note can produce both. If it names no business and no clear idea, file the whole note as idea, category "other". NEVER invent a company name. lane: "partner" for a CPA, bookkeeper, bank, attorney or financial advisor (could refer clients); "recruit" for an insurance agency or agent, or a PEO, payroll or HR-outsourcing rep (could sell with us); else "employer".`;
 async function ingestNote(n){
   const j=await callRaw({model:RESEARCH_MODEL,max_tokens:700,messages:[{role:'user',content:[{type:'text',text:CLASSIFY+'\n\nNOTE: "'+n.text.replace(/"/g,"'")+'"'}]}]});
   const r=pJSON(tOf(j))||{};
@@ -277,7 +277,7 @@ async function ingestNote(n){
   let made=0;
   for(const b of (r.businesses||[])){
     if(!b.company)continue;
-    const l={id:'L'+Date.now()+Math.random().toString(36).slice(2,6),img:'',status:'researching',company:b.company,trade:b.trade||'',contact_title:'Owner',source_type:'note',signage_text:b.place||'',note:(b.hook||n.text),source:(owner.name||'me'),neighborhood:loc.neighborhood,area:loc.area,captured:n.captured||new Date().toISOString()};
+    const l={id:'L'+Date.now()+Math.random().toString(36).slice(2,6),img:'',status:'researching',company:b.company,trade:b.trade||'',contact_title:'Owner',source_type:'note',signage_text:b.place||'',note:(b.hook||n.text),lane:b.lane||'',source:(owner.name||'me'),neighborhood:loc.neighborhood,area:loc.area,captured:n.captured||new Date().toISOString()};
     leads.unshift(l);saveLeads();made++;
     await genEmail(l);
   }
@@ -310,7 +310,33 @@ const RESEARCH_MODEL='claude-haiku-4-5-20251001';
 async function callRaw(body){body.__pass=owner.pass||'';const r=await fetch(API+'/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(j.error)throw new Error(j.error.message||j.error||'AI error');return j;}
 const tOf=j=>(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');
 function pJSON(t){try{return JSON.parse(t)}catch(e){}const m=t&&t.match(/\{[\s\S]*\}/);if(m){try{return JSON.parse(m[0])}catch(e){}}return null;}
-const VISION=`You are a field sales scout. Identify EVERY distinct business in the photo (a park/plaza sign may list several). Return ONLY JSON:{"businesses":[{"company":"exact name","trade":"industry","phone":"if visible else ''","website":"if visible else ''","services":["services"],"contact_title":"likely title, default 'Owner'","source_type":"work_vehicle|billboard|storefront|office|yard_sign|park_sign|product|other","signage_text":"other readable text INCLUDING any road, highway, or exit number visible (e.g. 'US-281','I-35','Hwy 9')","confidence":"high|medium|low"}]}Use '' for unreadable. Never invent phone/website.`;
+const VISION=`You are a field sales scout. Identify EVERY distinct business in the photo (a park/plaza sign may list several). Return ONLY JSON:{"businesses":[{"company":"exact name","trade":"industry","phone":"if visible else ''","website":"if visible else ''","services":["services"],"contact_title":"likely title, default 'Owner'","source_type":"work_vehicle|billboard|storefront|office|yard_sign|park_sign|product|other","signage_text":"other readable text INCLUDING any road, highway, or exit number visible (e.g. 'US-281','I-35','Hwy 9')","confidence":"high|medium|low","lane":"employer|partner|recruit"}]}LANE: "partner" = a firm whose CLIENTS are small businesses and that could refer them to us: CPA, accounting, bookkeeping or tax firm, bank or credit union, business or employment law firm, financial advisor or wealth firm. "recruit" = someone who could SELL PEO with us: an insurance agency or agent (P&C, benefits, life/health), a PEO, payroll or HR-outsourcing office or rep. Everything else = "employer" (a business with staff that could buy a PEO). Use '' for unreadable. Never invent phone/website.`;
+/* ---- Lanes (v5.3): who works each capture. employer -> Jordan (CRO Sales), partner -> Aaron (CRO Partnerships), recruit -> Brett (CHRO).
+   Partner and recruit captures are filed in Apollo on their own list and never get a PEO sales pitch from this app. ---- */
+const LANES={employer:{who:'Jordan',what:'employer prospect',icon:'🏢'},partner:{who:'Aaron',what:'referral partner',icon:'🤝'},recruit:{who:'Brett',what:'recruit / producer',icon:'🧑‍💼'}};
+function laneOf(l){if(l.lane_set&&LANES[l.lane])return l.lane;const n=l.note||'';
+  if(/\b(recruit|producer|could sell|sell for (us|me)|GA candidate)\b/i.test(n))return 'recruit';
+  if(/\b(partner|referral source|cpa|banker|attorney)\b/i.test(n))return 'partner';
+  if(/\b(prospect|employer|pitch them)\b/i.test(n))return 'employer';
+  const v=String(l.lane||'').toLowerCase();if(LANES[v])return v;
+  const t=((l.trade||'')+' '+(l.company||'')).toLowerCase();
+  if(/\b(cpas?|accounting|accountants?|bookkeep\w*|tax (prep\w*|service\w*|firm)|bank|credit union|law firm|attorneys?|lawyers?|wealth|financial advis\w*)\b/.test(t))return 'partner';
+  if(/\b(insurance|benefits broker\w*|peo|payroll|hr outsourcing|professional employer)\b/.test(t))return 'recruit';
+  return 'employer';}
+async function routeLead(l){const dup=dupeExisting(l);if(dup){l.status='Skipped';l.skip_reason='auto-rejected: duplicate'+(dup.source?' — first by '+dup.source:'');saveLeads();clearSrv(l);if(tab==='rev')ownerReview();return;}
+  l.status='routed';l.email_draft='';saveLeads();if(tab==='rev')ownerReview();
+  await crmPush([l]);if(l.crm_ok)clearSrv(l);else backupLead(l);saveLeads();if(tab==='rev')ownerReview();}
+async function setLane(id,lane){const l=leads.find(x=>x.id===id);if(!l||!LANES[lane])return;if(navigator.onLine===false){toast('⚠️ No signal — try again in a bit',4000);return;}
+  l.lane=lane;l.lane_set=true;saveLeads();toast(LANES[lane].icon+' '+(l.company||'Lead')+' → '+LANES[lane].who);
+  if(lane==='employer'){l.status='researching';saveLeads();ownerReview();try{await genEmail(l);}catch(e){l.status='error';l.err=e.message;saveLeads();}}
+  else await routeLead(l);
+  ownerReview();}
+async function retryRoute(id){const l=leads.find(x=>x.id===id);if(!l)return;toast('↻ Filing in Apollo…');await crmPush([l]);if(l.crm_ok)clearSrv(l);saveLeads();ownerReview();toast(l.crm_ok?'✅ In Apollo':'⚠️ '+(l.crm_err||'failed'),4000);}
+function clearRouted(id){const l=leads.find(x=>x.id===id);if(!l)return;l.status='Filed';saveLeads();ownerReview();}
+function laneRow(l){const cur=LANES[l.lane]?l.lane:'employer';return '<div class="row" style="margin-top:6px">'+Object.keys(LANES).filter(k=>k!==cur).map(k=>'<button class="btn ghost sm" onclick="setLane(\''+l.id+'\',\''+k+'\')">'+LANES[k].icon+' Move to '+LANES[k].who+'</button>').join('')+'</div>'}
+function routedCard(l){const L=LANES[l.lane]||LANES.partner;return '<div class="card lead"><p class="big">'+esc(l.company)+'</p>'+metaR(l)+'<div class="hint">'+L.icon+' '+L.what+' · goes to <b>'+L.who+'</b></div>'+(l.note?'<div class="kv"><b>Note</b><span>'+esc(l.note)+'</span></div>':'')+
+  (l.crm_ok?'<div class="hint">✅ In Apollo</div>':(l.crm_err?'<div class="warn">⚠️ Didn\'t reach Apollo: '+esc(l.crm_err)+' <button class="btn ghost sm" onclick="retryRoute(\''+l.id+'\')">↻ Retry</button></div>':''))+
+  laneRow(l)+'<div class="row" style="margin-top:6px"><button class="btn ghost sm" onclick="clearRouted(\''+l.id+'\')">✔️ Clear from list</button></div></div>'}
 async function research(l){
   // Apollo first — verified owner email (1 credit). Falls back to web search if no match.
   try{const ar=await fetch(API+'/apollo',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pass:owner.pass,company:l.company,domain:l.website||'',area:l.area||''})});const aj=await ar.json();
@@ -393,7 +419,7 @@ async function processQueue(){
     let sib;while((sib=leads.find(x=>x.status==='noted'))){try{await genEmail(sib);}catch(e){sib.status='error';sib.err=e.message;saveLeads();}}
   }finally{processing=false;if(tab==='rev')ownerReview();else renderOwner();}
 }
-async function genEmail(l){if(l.glat&&l.glng&&!l.neighborhood){const g=await geocode(l.glat,l.glng);l.neighborhood=g.neighborhood;l.area=l.area||g.area;}l.status='researching';saveLeads();if(tab==='rev')ownerReview();Object.assign(l,await research(l));l.research_tries=1;
+async function genEmail(l){if(l.glat&&l.glng&&!l.neighborhood){const g=await geocode(l.glat,l.glng);l.neighborhood=g.neighborhood;l.area=l.area||g.area;}l.lane=laneOf(l);if(l.lane!=='employer'){await routeLead(l);return;}l.status='researching';saveLeads();if(tab==='rev')ownerReview();Object.assign(l,await research(l));l.research_tries=1;
   if(l.peo_fit==='none'){l.status='Skipped';l.skip_reason='auto-filtered: not a PEO fit'+(l.scope?' ('+l.scope+')':'');saveLeads();clearSrv(l);if(tab==='rev')ownerReview();return;}
   const dup=dupeExisting(l);if(dup){l.status='Skipped';l.skip_reason='auto-rejected: duplicate'+(dup.source?' — first by '+dup.source:'');saveLeads();clearSrv(l);if(tab==='rev')ownerReview();return;}
   l.status='drafting';saveLeads();if(tab==='rev')ownerReview();try{l.email_draft=await draft(l);}catch(e){l.email_draft='';}l.status='ready';saveLeads();backupLead(l);
@@ -401,7 +427,7 @@ async function genEmail(l){if(l.glat&&l.glng&&!l.neighborhood){const g=await geo
   if(tab==='rev')ownerReview();}
 
 /* ---- Apollo CRM (v5.2): every lead lands in Apollo; no-email leads go to the nightly email hunt ---- */
-function crmShape(l){return{id:l.id,company:l.company||'',website:l.website||'',phone:l.phone||'',area:l.area||l.neighborhood||'',trade:l.trade||'',email:l.email||'',contact_name:l.contact_name||'',contact_title:l.contact_title||'',peo_fit:l.peo_fit||'',stage:l.crm_stage||'',crm_account_id:l.crm_account_id||'',crm_contact_id:l.crm_contact_id||''};}
+function crmShape(l){return{id:l.id,company:l.company||'',website:l.website||'',phone:l.phone||'',area:l.area||l.neighborhood||'',trade:l.trade||'',email:l.email||'',contact_name:l.contact_name||'',contact_title:l.contact_title||'',peo_fit:l.peo_fit||'',lane:l.lane||'',stage:l.crm_stage||'',crm_account_id:l.crm_account_id||'',crm_contact_id:l.crm_contact_id||''};}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function crmPush(list,progress){const todo=(list||[]).filter(l=>l&&l.company);let ok=0,fail=0,lastErr='';
   const isLimit=t=>/\b429\b|rate.?limit|too many/i.test(String(t||''));
@@ -438,11 +464,13 @@ function ownerReview(){
   const hunt=leads.filter(l=>l.status==='hunting');
   const attn=leads.filter(l=>['error','unreadable'].includes(l.status));
   const done=leads.filter(l=>['Sent','Filed','Skipped'].includes(l.status));
+  const routed=leads.filter(l=>l.status==='routed');
   let h='';
   if(!leads.length){$('#main').innerHTML='<div class="empty"><span class="em">🗂️</span>Nothing yet. Pull the inbox or snap on the Snap tab.</div>';return;}
   if(proc.length)h+='<div class="card"><span class="spinner"></span> Working on '+proc.length+'… <span class="muted">(read → email)</span></div>';
   if(attn.length){h+='<div class="sec-title">⚠️ Needs attention ('+attn.length+')</div>';attn.forEach(l=>h+=attnCard(l));}
   if(need.length){h+='<div class="sec-title">📝 Needs a note ('+need.length+')</div>';need.forEach(l=>h+=noteCard(l));}
+  if(routed.length){h+='<div class="sec-title">🤝 Routed to Aaron &amp; Brett ('+routed.length+')</div><p class="muted" style="margin:0 2px 8px">Referral sources (CPAs, banks, attorneys, advisors) go to Aaron on the Apollo list FS - Partner (Aaron). Insurance agencies and PEO or payroll reps go to Brett on FS - Recruit (Brett). No sales pitch goes to these. Wrong lane? Move it.</p>';routed.forEach(l=>h+=routedCard(l));}
   h+='<div class="sec-title">✅ Ready to send ('+ready.length+')</div>';
   if(ready.length){h+='<div class="card"><button class="btn" onclick="approveAll()">🚀 Approve &amp; send all '+ready.length+'</button></div>';ready.forEach(l=>h+=readyCard(l));}else h+='<p class="muted" style="margin:0 2px 8px">None yet.</p>';
   if(weak.length){h+='<div class="sec-title">📇 No named leader ('+weak.length+')</div><p class="muted" style="margin:0 2px 8px">Only a generic inbox (info@) — not a verified decision-maker. Kept OUT of “send all.” Re-research or type the owner’s email.</p>';weak.forEach(l=>h+=readyCard(l));}
@@ -473,9 +501,9 @@ function fitBadge(l){const f=l.peo_fit;if(!f)return '';const c=f==='high'?'var(-
 function profileLine(l){if(!(l.peo_fit||l.scope||l.est_size))return '';return '<div class="hint" style="margin-top:6px">'+fitBadge(l)+(l.scope?' · '+esc(l.scope):'')+(l.est_size?' · ~'+esc(l.est_size)+' emp':'')+(l.fit_reason?' · '+esc(l.fit_reason):'')+'</div>'}
 function recipLine(l){const r=l.email_type==='generic'?'⚠️ generic inbox — no named person':l.email_type==='manual'?'you entered this':'→ '+(l.contact_name?esc(l.contact_name):'business email')+(l.contact_title?' ('+esc(l.contact_title)+')':'')+(l.email_confidence?' · '+esc(l.email_confidence)+' conf':'');return '<div class="hint">'+r+(l.email_source?' · <a href="'+esc(l.email_source)+'" target="_blank">source</a>':'')+'</div>'}
 function dupeOf(l){const e=(l.email||'').toLowerCase();const c=(l.company||'').toLowerCase().replace(/[^a-z0-9]/g,'');return leads.find(x=>x!==l&&['Sent','Filed'].includes(x.status)&&((e&&(x.email||'').toLowerCase()===e)||(c&&(x.company||'').toLowerCase().replace(/[^a-z0-9]/g,'')===c)));}
-function dupeExisting(l){const e=(l.email||'').toLowerCase();const c=(l.company||'').toLowerCase().replace(/[^a-z0-9]/g,'');return leads.find(x=>x!==l&&['ready','hunting','Sent','Filed'].includes(x.status)&&((e&&(x.email||'').toLowerCase()===e)||(c&&(x.company||'').toLowerCase().replace(/[^a-z0-9]/g,'')===c)));}
-function readyCard(l){const dup=dupeOf(l);const dupB=dup?'<div class="warn">🔁 Likely duplicate — first credited to <b>'+esc(dup.source||'?')+'</b>'+(dup.captured?' ('+esc(dup.captured.slice(0,10))+')':'')+'. Kept out of “send all.”</div>':'';return '<div class="card lead"><p class="big">'+esc(l.company)+'</p>'+metaR(l)+dupB+profileLine(l)+'<label style="margin-top:8px">Send to (tap to edit)</label><input id="em-'+l.id+'" value="'+esc(l.email)+'" inputmode="email" oninput="setF(\''+l.id+'\',\'email\',this.value)">'+recipLine(l)+(l.voice?'<div class="hint">🎙️ voice: '+esc(l.voice)+'</div>':'')+(l.note?'<div class="kv"><b>Note</b><span>'+esc(l.note)+'</span></div>':'')+'<label style="margin-top:8px">Opener</label><textarea class="op" id="ta-'+l.id+'" oninput="setF(\''+l.id+'\',\'email_draft\',this.value)">'+esc(l.email_draft||'')+'</textarea><div class="row" style="margin-top:10px"><button class="btn sm" onclick="approveOne(\''+l.id+'\')">✅ Approve &amp; send</button><button class="btn ghost sm" onclick="skipLead(\''+l.id+'\')">Skip</button></div></div>'}
-function awaitCard(l){const t=l.research_tries||1,cap=t>=3;return '<div class="card lead note"><p class="big">'+esc(l.company)+'</p>'+metaR(l)+(l.website?'<div class="kv"><b>Web</b><span>'+esc(l.website)+'</span></div>':'')+'<div class="kv"><b>Email search</b><span>'+(l.status==='hunting'?'Apollo agent on it':(cap?'none found':t+'/3'))+'</span></div>'+(l.crm_ok===false&&l.crm_err?'<div class="warn">⚠️ Didn\'t reach Apollo: '+esc(l.crm_err)+'</div>':'')+'<label style="margin-top:8px">Know their email?</label><input id="mn-'+l.id+'" placeholder="owner@company.com" inputmode="email"><div class="row" style="margin-top:8px"><button class="btn sm" onclick="manEmail(\''+l.id+'\')">✅ Use it</button>'+(cap?'':'<button class="btn ghost sm" onclick="reDo(\''+l.id+'\')">🔎 Deep search ~5¢</button>')+'<button class="btn ghost sm" onclick="skipLead(\''+l.id+'\')">Discard</button></div></div>'}
+function dupeExisting(l){const e=(l.email||'').toLowerCase();const c=(l.company||'').toLowerCase().replace(/[^a-z0-9]/g,'');return leads.find(x=>x!==l&&['ready','hunting','routed','Sent','Filed'].includes(x.status)&&((e&&(x.email||'').toLowerCase()===e)||(c&&(x.company||'').toLowerCase().replace(/[^a-z0-9]/g,'')===c)));}
+function readyCard(l){const dup=dupeOf(l);const dupB=dup?'<div class="warn">🔁 Likely duplicate — first credited to <b>'+esc(dup.source||'?')+'</b>'+(dup.captured?' ('+esc(dup.captured.slice(0,10))+')':'')+'. Kept out of “send all.”</div>':'';return '<div class="card lead"><p class="big">'+esc(l.company)+'</p>'+metaR(l)+dupB+profileLine(l)+'<label style="margin-top:8px">Send to (tap to edit)</label><input id="em-'+l.id+'" value="'+esc(l.email)+'" inputmode="email" oninput="setF(\''+l.id+'\',\'email\',this.value)">'+recipLine(l)+(l.voice?'<div class="hint">🎙️ voice: '+esc(l.voice)+'</div>':'')+(l.note?'<div class="kv"><b>Note</b><span>'+esc(l.note)+'</span></div>':'')+'<label style="margin-top:8px">Opener</label><textarea class="op" id="ta-'+l.id+'" oninput="setF(\''+l.id+'\',\'email_draft\',this.value)">'+esc(l.email_draft||'')+'</textarea><div class="row" style="margin-top:10px"><button class="btn sm" onclick="approveOne(\''+l.id+'\')">✅ Approve &amp; send</button><button class="btn ghost sm" onclick="skipLead(\''+l.id+'\')">Skip</button></div>'+laneRow(l)+'</div>'}
+function awaitCard(l){const t=l.research_tries||1,cap=t>=3;return '<div class="card lead note"><p class="big">'+esc(l.company)+'</p>'+metaR(l)+(l.website?'<div class="kv"><b>Web</b><span>'+esc(l.website)+'</span></div>':'')+'<div class="kv"><b>Email search</b><span>'+(l.status==='hunting'?'Apollo agent on it':(cap?'none found':t+'/3'))+'</span></div>'+(l.crm_ok===false&&l.crm_err?'<div class="warn">⚠️ Didn\'t reach Apollo: '+esc(l.crm_err)+'</div>':'')+'<label style="margin-top:8px">Know their email?</label><input id="mn-'+l.id+'" placeholder="owner@company.com" inputmode="email"><div class="row" style="margin-top:8px"><button class="btn sm" onclick="manEmail(\''+l.id+'\')">✅ Use it</button>'+(cap?'':'<button class="btn ghost sm" onclick="reDo(\''+l.id+'\')">🔎 Deep search ~5¢</button>')+'<button class="btn ghost sm" onclick="skipLead(\''+l.id+'\')">Discard</button></div>'+laneRow(l)+'</div>'}
 function setF(id,f,v){const l=leads.find(x=>x.id===id);if(l){l[f]=v;saveLeads()}}
 async function submitNote(id){const l=leads.find(x=>x.id===id);if(!l)return;const n=(document.getElementById('nt-'+id).value||'').trim();if(!n){toast('Add a note');return}l.note=n;saveLeads();await genEmail(l);ownerReview();}
 async function reDo(id){const l=leads.find(x=>x.id===id);if(!l||(l.research_tries||1)>=3)return;l.research_tries=(l.research_tries||1)+1;l.status='researching';saveLeads();ownerReview();Object.assign(l,await deepSearch(l));if(l.email){l.status='drafting';saveLeads();ownerReview();try{l.email_draft=await draft(l)}catch(e){}}l.status='ready';saveLeads();ownerReview();toast(l.email?'✅ Found':'Still none');}
@@ -514,7 +542,7 @@ function ownerSetup(){
     '<label>Instantly campaign ID (when warm)</label><input id="o_camp" value="'+esc(owner.instantly_campaign||'')+'" placeholder="paste your Instantly campaign id">'+
     '<div class="hint">Switch to Instantly only after warmup. OT still files the contact; Instantly does the sending. Also set INSTANTLY_API_KEY in Netlify env.</div></div>'+
     '<button class="btn" onclick="saveOwner()">💾 Save</button><button class="btn ghost" style="margin-top:10px" onclick="switchRole()">Switch role</button>'+
-    '<p class="hint" style="text-align:center;margin-top:16px">Field Scout Network v5.2.1 · a My PEO Pros tool</p>';
+    '<p class="hint" style="text-align:center;margin-top:16px">Field Scout Network v5.3 · a My PEO Pros tool</p>';
   $('#o_voice').value=owner.voice||'smalltown';
   if(owner.send_method)$('#o_method').value=owner.send_method;
 }

@@ -15,6 +15,8 @@
 //   "FS - Low Fit"           chains/large/solo — agent skips these
 //   "FS - Email Found"       agent found a verified owner email — app syncs it back
 //   "FS - Sent"              opener approved and sent from the app
+//   "FS - Partner (Aaron)"   referral source (CPA, bank, attorney, advisor) — Referral Partner Hunter works these
+//   "FS - Recruit (Brett)"   insurance agency / PEO or payroll rep — Talent Recruiter (CHRO) works these
 import { OWNER_PASSCODE, json } from './_lib.mjs';
 
 const BASE = 'https://api.apollo.io/api/v1';
@@ -50,8 +52,14 @@ async function findOrCreateAccount(H, l) {
   return (c.account || c).id;
 }
 
+// v5.3 lanes: referral sources go to Aaron (CRO Partnerships), would-be producers to Brett (CHRO).
+// These never join the employer email hunt or the PEO opener flow.
+const LANE_LIST = { partner: 'FS - Partner (Aaron)', recruit: 'FS - Recruit (Brett)' };
+
 function listsFor(l) {
   const lists = ['Field Scout'];
+  const lane = String(l.lane || '').toLowerCase();
+  if (LANE_LIST[lane]) { lists.push(LANE_LIST[lane]); return lists; }
   if (l.stage === 'sent') lists.push('FS - Sent');
   else if (['low', 'none'].includes((l.peo_fit || '').toLowerCase())) lists.push('FS - Low Fit');
   else if (!l.email) lists.push('FS - Needs Email');
