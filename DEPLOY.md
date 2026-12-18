@@ -41,8 +41,8 @@ The lead already carries `scout` / `source`. To tag/attribute it in OT, add one 
 ## v5.3 update (Dec 2026) — every capture goes to the right agent
 - Each photo or voice note is sorted into a lane:
   - **Employer** (a business that could buy a PEO) → Jordan's lane (CRO, Sales). Same flow as before: Apollo, email hunt, opener, send.
-  - **Referral partner** (CPA, bookkeeper, bank, attorney, financial advisor) → Erin's lane (CRO, Partnerships). Filed in Apollo on **FS - Partner (Erin)**. The Thursday Referral Partner Hunter works these first.
-  - **Recruit** (insurance agency or agent, PEO, payroll or HR-outsourcing rep) → Brett's lane (CHRO). Filed in Apollo on **FS - Recruit (Brett)**. The Tuesday Talent Recruiter screens these, off-limits PEOs excluded.
+  - **Referral partner** (CPA, bookkeeper, bank, attorney, financial advisor, insurance agency, payroll or HR consultant) → Erin's lane (CRO, Partnerships). Filed in Apollo on **FS - Partner (Erin)**. The Thursday Referral Partner Hunter works these first.
+  - **Recruit** (PEO office or rep, or anyone you note could sell PEO with you) → Brett's lane (CHRO). Filed in Apollo on **FS - Recruit (Brett)**. The Tuesday Talent Recruiter screens these, off-limits PEOs excluded.
 - Partner and recruit captures never get a PEO sales pitch, never go to OT and never join the employer email hunt.
 - Your note wins: say "partner", "CPA", "banker" or "attorney" for Erin; "recruit" or "producer" for Brett; "prospect" for Jordan. Every card has Move buttons to fix a wrong lane.
 - Redeploy: only `index.html` and `netlify/functions/crm.mjs` changed. No new env vars.

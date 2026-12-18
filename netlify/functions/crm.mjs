@@ -15,8 +15,8 @@
 //   "FS - Low Fit"           chains/large/solo — agent skips these
 //   "FS - Email Found"       agent found a verified owner email — app syncs it back
 //   "FS - Sent"              opener approved and sent from the app
-//   "FS - Partner (Erin)"   referral source (CPA, bank, attorney, advisor) — Referral Partner Hunter works these
-//   "FS - Recruit (Brett)"   insurance agency / PEO or payroll rep — Talent Recruiter (CHRO) works these
+//   "FS - Partner (Erin)"   referral source (CPA, bank, attorney, advisor, insurance agency, payroll/HR consultant) — Referral Partner Hunter works these
+//   "FS - Recruit (Brett)"   PEO rep or would-be producer — Talent Recruiter (CHRO) works these
 import { OWNER_PASSCODE, json } from './_lib.mjs';
 
 const BASE = 'https://api.apollo.io/api/v1';
