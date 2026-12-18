@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0c2f6f">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230b3d2e'/%3E%3Ctext x='90' y='120' font-size='90' text-anchor='middle'%3E%F0%9F%93%B8%3C/text%3E%3C/svg%3E">
 <title>Field Scout</title>
-<!-- v5.3 — lanes: employer → Jordan, referral partner → Aaron, recruit → Brett -->
+<!-- v5.3 — lanes: employer → Jordan, referral partner → Erin, recruit → Brett -->
 
 <style>
   :root{--bg:#0a1730;--card:#0f2447;--line:#20396b;--green:#2f6fed;--navy:#0c2f6f;--red:#e0313a;--text:#eaf1fb;--muted:#93a7c9;--accent:#f5b301;--danger:#e0313a;--radius:16px}
@@ -311,9 +311,9 @@ async function callRaw(body){body.__pass=owner.pass||'';const r=await fetch(API+
 const tOf=j=>(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');
 function pJSON(t){try{return JSON.parse(t)}catch(e){}const m=t&&t.match(/\{[\s\S]*\}/);if(m){try{return JSON.parse(m[0])}catch(e){}}return null;}
 const VISION=`You are a field sales scout. Identify EVERY distinct business in the photo (a park/plaza sign may list several). Return ONLY JSON:{"businesses":[{"company":"exact name","trade":"industry","phone":"if visible else ''","website":"if visible else ''","services":["services"],"contact_title":"likely title, default 'Owner'","source_type":"work_vehicle|billboard|storefront|office|yard_sign|park_sign|product|other","signage_text":"other readable text INCLUDING any road, highway, or exit number visible (e.g. 'US-281','I-35','Hwy 9')","confidence":"high|medium|low","lane":"employer|partner|recruit"}]}LANE: "partner" = a firm whose CLIENTS are small businesses and that could refer them to us: CPA, accounting, bookkeeping or tax firm, bank or credit union, business or employment law firm, financial advisor or wealth firm. "recruit" = someone who could SELL PEO with us: an insurance agency or agent (P&C, benefits, life/health), a PEO, payroll or HR-outsourcing office or rep. Everything else = "employer" (a business with staff that could buy a PEO). Use '' for unreadable. Never invent phone/website.`;
-/* ---- Lanes (v5.3): who works each capture. employer -> Jordan (CRO Sales), partner -> Aaron (CRO Partnerships), recruit -> Brett (CHRO).
+/* ---- Lanes (v5.3): who works each capture. employer -> Jordan (CRO Sales), partner -> Erin (CRO Partnerships), recruit -> Brett (CHRO).
    Partner and recruit captures are filed in Apollo on their own list and never get a PEO sales pitch from this app. ---- */
-const LANES={employer:{who:'Jordan',what:'employer prospect',icon:'🏢'},partner:{who:'Aaron',what:'referral partner',icon:'🤝'},recruit:{who:'Brett',what:'recruit / producer',icon:'🧑‍💼'}};
+const LANES={employer:{who:'Jordan',what:'employer prospect',icon:'🏢'},partner:{who:'Erin',what:'referral partner',icon:'🤝'},recruit:{who:'Brett',what:'recruit / producer',icon:'🧑‍💼'}};
 function laneOf(l){if(l.lane_set&&LANES[l.lane])return l.lane;const n=l.note||'';
   if(/\b(recruit|producer|could sell|sell for (us|me)|GA candidate)\b/i.test(n))return 'recruit';
   if(/\b(partner|referral source|cpa|banker|attorney)\b/i.test(n))return 'partner';
@@ -470,7 +470,7 @@ function ownerReview(){
   if(proc.length)h+='<div class="card"><span class="spinner"></span> Working on '+proc.length+'… <span class="muted">(read → email)</span></div>';
   if(attn.length){h+='<div class="sec-title">⚠️ Needs attention ('+attn.length+')</div>';attn.forEach(l=>h+=attnCard(l));}
   if(need.length){h+='<div class="sec-title">📝 Needs a note ('+need.length+')</div>';need.forEach(l=>h+=noteCard(l));}
-  if(routed.length){h+='<div class="sec-title">🤝 Routed to Aaron &amp; Brett ('+routed.length+')</div><p class="muted" style="margin:0 2px 8px">Referral sources (CPAs, banks, attorneys, advisors) go to Aaron on the Apollo list FS - Partner (Aaron). Insurance agencies and PEO or payroll reps go to Brett on FS - Recruit (Brett). No sales pitch goes to these. Wrong lane? Move it.</p>';routed.forEach(l=>h+=routedCard(l));}
+  if(routed.length){h+='<div class="sec-title">🤝 Routed to Erin &amp; Brett ('+routed.length+')</div><p class="muted" style="margin:0 2px 8px">Referral sources (CPAs, banks, attorneys, advisors) go to Erin on the Apollo list FS - Partner (Erin). Insurance agencies and PEO or payroll reps go to Brett on FS - Recruit (Brett). No sales pitch goes to these. Wrong lane? Move it.</p>';routed.forEach(l=>h+=routedCard(l));}
   h+='<div class="sec-title">✅ Ready to send ('+ready.length+')</div>';
   if(ready.length){h+='<div class="card"><button class="btn" onclick="approveAll()">🚀 Approve &amp; send all '+ready.length+'</button></div>';ready.forEach(l=>h+=readyCard(l));}else h+='<p class="muted" style="margin:0 2px 8px">None yet.</p>';
   if(weak.length){h+='<div class="sec-title">📇 No named leader ('+weak.length+')</div><p class="muted" style="margin:0 2px 8px">Only a generic inbox (info@) — not a verified decision-maker. Kept OUT of “send all.” Re-research or type the owner’s email.</p>';weak.forEach(l=>h+=readyCard(l));}
